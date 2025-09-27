@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImamAssist - Islamic AI Assistant</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c5aa0;
+            text-align: center;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        button {
+            background-color: #2c5aa0;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #1a3d7a;
+        }
+        .response {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e9f7ef;
+            border-radius: 5px;
+            border-left: 4px solid #2c5aa0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .error {
+            background-color: #fceaea;
+            border-left: 4px solid #c0392b;
+        }
+        .loading {
+            text-align: center;
+            color: #777;
+        }
+        .examples {
+            margin-top: 30px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .example-btn {
+            background-color: #6c757d;
+            padding: 5px 10px;
+            font-size: 14px;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ImamAssist - Islamic AI Assistant</h1>
+        
+        <div class="input-group">
+            <label for="workerUrl">Worker URL:</label>
+            <input type="url" id="workerUrl" placeholder="https://your-worker.your-subdomain.workers.dev" required>
+        </div>
+        
+        <div class="input-group">
+            <label for="userQuery">Your Question:</label>
+            <textarea id="userQuery" placeholder="Ask your Islamic question here..."></textarea>
+        </div>
+        
+        <button onclick="sendQuery()">Get Answer</button>
+        
+        <div id="loading" class="loading" style="display: none;">
+            Getting answer from ImamAssist...
+        </div>
+        
+        <div id="response" class="response" style="display: none;"></div>
+        
+        <div class="examples">
+            <h3>Example Questions:</h3>
+            <button class="example-btn" onclick="loadExample('What are the five pillars of Islam?')">Five Pillars of Islam</button>
+            <button class="example-btn" onclick="loadExample('What are the rules for fasting while traveling?')">Fasting While Traveling</button>
+            <button class="example-btn" onclick="loadExample('How to perform wudu (ablution) step by step?')">How to Perform Wudu</button>
+            <button class="example-btn" onclick="loadExample('What are the prayer times in Karachi today?')">Prayer Times (Real-time)</button>
+        </div>
+    </div>
+
+    <script>
+        function loadExample(question) {
+            document.getElementById('userQuery').value = question;
+        }
+        
+        async function sendQuery() {
+            const workerUrl = document.getElementById('workerUrl').value;
+            const userQuery = document.getElementById('userQuery').value;
+            
+            if (!workerUrl) {
+                alert('Please enter your Worker URL');
+                return;
+            }
+            
+            if (!userQuery) {
+                alert('Please enter your question');
+                return;
+            }
+            
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('response').style.display = 'none';
+            
+            try {
+                const response = await fetch(workerUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ userQuery })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                // Handle streaming response
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let accumulatedText = '';
+                
+                document.getElementById('response').textContent = '';
+                document.getElementById('response').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    accumulatedText += decoder.decode(value, { stream: true });
+                    document.getElementById('response').textContent = accumulatedText;
+                }
+            } catch (error) {
+                displayResponse(`Error: ${error.message}`, true);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+        
+        function displayResponse(content, isError) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.textContent = content;
+            responseDiv.style.display = 'block';
+            
+            if (isError) {
+                responseDiv.className = 'response error';
+            } else {
+                responseDiv.className = 'response';
+            }
+        }
+    </script>
+</body>
+</html>
